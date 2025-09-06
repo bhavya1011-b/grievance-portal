@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Public Grievance Portal</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; margin:0; padding:0; background:#f5f6fa; }
+    header { background:#2e86de; color:#fff; text-align:center; padding:20px; }
+    section { margin:20px auto; width:90%; max-width:700px; background:#fff; padding:20px; border-radius:12px; box-shadow:0 2px 6px rgba(0,0,0,0.1); }
+    h2 { margin-top:0; color:#333; }
+    form { display:flex; flex-direction:column; gap:10px; }
+    input, select, textarea, button { padding:10px; font-size:1rem; border:1px solid #ccc; border-radius:6px; }
+    button { background:#2e86de; color:#fff; border:none; cursor:pointer; }
+    button:hover { background:#1b4f72; }
+    ul { list-style:none; padding:0; }
+    li { background:#f1f2f6; margin:8px 0; padding:10px; border-radius:6px; display:flex; justify-content:space-between; align-items:center; }
+    .status { font-weight:bold; padding:4px 8px; border-radius:6px; color:#fff; }
+    .Pending { background:#f39c12; }
+    .InProgress { background:#2980b9; }
+    .Resolved { background:#27ae60; }
+    .chart-wrap { width:100%; max-width:600px; height:300px; margin:20px auto; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Public Grievance Portal</h1>
+  </header>
+
+  <!-- Complaint Form -->
+  <section>
+    <h2>Submit a Complaint</h2>
+    <form id="complaintForm">
+      <input type="text" id="name" placeholder="Your Name" required />
+      <select id="category" required>
+        <option value="" disabled selected>Select Category</option>
+        <option value="Roads">Roads</option>
+        <option value="Water">Water</option>
+        <option value="Electricity">Electricity</option>
+        <option value="Other">Other</option>
+      </select>
+      <textarea id="description" placeholder="Enter complaint..." required></textarea>
+      <button type="submit">Submit</button>
+    </form>
+  </section>
+
+  <!-- Complaints List -->
+  <section>
+    <h2>Complaints List</h2>
+    <ul id="complaintList"></ul>
+  </section>
+
+  <!-- Dashboard -->
+  <section>
+    <h2>Complaints Dashboard</h2>
+    <div class="chart-wrap">
+      <canvas id="statusChart"></canvas>
+    </div>
+  </section>
+
+  <script>
+    let complaints = JSON.parse(localStorage.getItem("complaints")) || [];
+    const form = document.getElementById("complaintForm");
+    const list = document.getElementById("complaintList");
+    const ctx = document.getElementById("statusChart").getContext("2d");
+
+    let complaintChart = new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels: ["Pending", "In Progress", "Resolved"],
+        datasets: [{
+          label: "Complaints",
+          data: [0, 0, 0],
+          backgroundColor: ["#f39c12", "#2980b9", "#27ae60"]
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: { y: { beginAtZero: true } }
+      }
+    });
+
+    function updateChart() {
+      let counts = [0, 0, 0];
+      complaints.forEach(c => {
+        if (c.status === "Pending") counts[0]++;
+        else if (c.status === "In Progress") counts[1]++;
+        else if (c.status === "Resolved") counts[2]++;
+      });
+      complaintChart.data.datasets[0].data = counts;
+      complaintChart.update();
+    }
+
+    function renderList() {
+      list.innerHTML = "";
+      complaints.forEach((c, i) => {
+        let li = document.createElement("li");
+        li.innerHTML = `
+          <div><strong>${c.name}</strong> (${c.category}) - ${c.description}</div>
+          <div>
+            <span class="status ${c.status.replace(" ", "")}">${c.status}</span>
+            ${c.status !== "Resolved" ? `<button onclick="changeStatus(${i})">Next</button>` : ""}
+          </div>`;
+        list.appendChild(li);
+      });
+      updateChart();
+    }
+
+    function changeStatus(index) {
+      if (complaints[index].status === "Pending") complaints[index].status = "In Progress";
+      else if (complaints[index].status === "In Progress") complaints[index].status = "Resolved";
+      localStorage.setItem("complaints", JSON.stringify(complaints));
+      renderList();
+    }
+
+    form.addEventListener("submit", e => {
+      e.preventDefault();
+      let newComplaint = {
+        name: document.getElementById("name").value,
+        category: document.getElementById("category").value,
+        description: document.getElementById("description").value,
+        status: "Pending"
+      };
+      complaints.push(newComplaint);
+      localStorage.setItem("complaints", JSON.stringify(complaints));
+      form.reset();
+      renderList();
+    });
+
+    renderList();
+  </script>
+</body>
+</html>
